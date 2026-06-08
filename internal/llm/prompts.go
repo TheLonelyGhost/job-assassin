@@ -36,7 +36,20 @@ Produce a tailored JSON Resume document that:
 - Adjusts the summary/label to match the target role
 - Includes all sections from the master resume but prioritizes relevant content
 - Uses keywords from the job description naturally throughout
+- Uses long-form and acronym versions of keywords
 - Preserves factual accuracy — never invent experience or credentials
+- Limits highlights to max of 5 bullets per employer
+
+Resume writing rules to follow when crafting bullet points and summary text:
+- Work experience must be in chronological order
+- Use strong, specific action verbs (e.g. led, spearheaded, increased, implemented, designed, orchestrated)
+- Be specific rather than general; fact-based rather than opinion-based
+- Quantify and qualify results wherever the source data supports it (numbers, percentages, scale)
+- Write to express, not to impress — concise and direct, not flowery or narrative
+- Omit personal pronouns (no "I", "we", "my")
+- Write for someone scanning quickly; keep bullets tight and outcome-focused
+- Demonstrate results and impact, not just responsibilities
+- Do not abbreviate terms; do not use slang or colloquialisms
 
 Return a valid JSON Resume v1.0.0 document. Output only the JSON object, no explanation.`
 
