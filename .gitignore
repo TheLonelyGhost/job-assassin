@@ -1,0 +1,19 @@
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Go
+vendor/
+
+# Fuzz corpus (keep curated corpora; ignore generated)
+testdata/fuzz/
+
+/*.hcl

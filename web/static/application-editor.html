@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resume Editor — Job Assassin</title>
+  <style>
+    body { font-family: sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { margin-bottom: 0.5rem; }
+    h2 { margin: 1.5rem 0 0.5rem; border-bottom: 1px solid #ddd; padding-bottom: 0.25rem; }
+    h3 { margin: 1rem 0 0.25rem; }
+    textarea { width: 100%; box-sizing: border-box; font-family: monospace; font-size: 0.85rem; }
+    input[type="text"] { width: 100%; box-sizing: border-box; padding: 0.3rem; margin-bottom: 0.4rem; }
+    input[type="text"][readonly] { background: #f8f8f8; color: #555; cursor: default; }
+    label { display: block; font-size: 0.85rem; color: #555; margin-bottom: 0.1rem; }
+    .field-group { margin-bottom: 0.6rem; }
+    .card { border: 1px solid #ccc; border-radius: 4px; padding: 0.8rem; margin-bottom: 0.6rem; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+    .card-header summary { font-weight: bold; font-size: 0.95rem; flex: 1; }
+    .card-body { margin-top: 0.6rem; }
+    .card-actions { display: flex; gap: 0.4rem; }
+    button { padding: 0.35rem 0.7rem; cursor: pointer; }
+    .btn-danger { color: #c00; border-color: #c00; background: #fff; }
+    .btn-add { font-size: 0.85rem; }
+    .btn-primary { background: #0066cc; color: #fff; border-color: #0055aa; }
+    .string-list-item { display: flex; gap: 0.4rem; margin-bottom: 0.3rem; }
+    .string-list-item input { flex: 1; }
+    .action-bar { display: flex; gap: 0.8rem; margin: 1.5rem 0; flex-wrap: wrap; }
+    .action-bar button { padding: 0.5rem 1.2rem; font-size: 1rem; }
+    .validation-result { margin: 1rem 0; padding: 0.8rem; border-radius: 4px; }
+    .validation-result.success { background: #e8f5e9; border: 1px solid #66bb6a; color: #1b5e20; }
+    .validation-result.error { background: #ffebee; border: 1px solid #ef5350; color: #b71c1c; }
+    .validation-error-item { margin: 0.3rem 0; font-size: 0.9rem; }
+    .parse-error { color: red; font-size: 0.85rem; margin-top: 0.2rem; }
+    .section-container { margin-bottom: 1rem; }
+    details > summary { cursor: pointer; list-style: none; }
+    details > summary::-webkit-details-marker { display: none; }
+    .subsection { margin-left: 1rem; margin-top: 0.5rem; }
+    .ai-panel { border: 1px solid #bbdefb; border-radius: 6px; padding: 1rem; margin-bottom: 1.5rem; background: #e3f2fd; }
+    .ai-panel h2 { border-bottom-color: #90caf9; color: #1565c0; margin-top: 0; }
+    .ai-buttons { display: flex; gap: 0.6rem; flex-wrap: wrap; margin: 0.8rem 0; }
+    .ai-buttons button { padding: 0.5rem 1.2rem; font-size: 0.95rem; }
+    .spinner { display: inline-block; width: 1rem; height: 1rem; border: 2px solid #aaa; border-top-color: #333; border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-right: 0.4rem; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .ai-status { font-size: 0.9rem; color: #555; margin: 0.4rem 0; min-height: 1.4em; }
+    .ai-results { margin-top: 0.8rem; }
+    .ai-result-block { border: 1px solid #90caf9; border-radius: 4px; margin-bottom: 0.6rem; background: #fff; }
+    .ai-result-block summary { padding: 0.5rem 0.8rem; cursor: pointer; font-weight: bold; font-size: 0.9rem; }
+    .ai-result-block .ai-result-body { padding: 0.5rem 0.8rem; font-size: 0.85rem; }
+    .ai-result-body ul { margin: 0.3rem 0 0.3rem 1.2rem; padding: 0; }
+    .ai-result-body li { margin: 0.15rem 0; }
+    .ai-error { color: #c00; font-size: 0.9rem; margin: 0.4rem 0; }
+    .save-bar { display: flex; gap: 0.8rem; align-items: center; margin: 1rem 0; }
+    .save-status { font-size: 0.9rem; color: #555; }
+    .save-status.ok { color: #2e7d32; }
+    .save-status.err { color: #c00; }
+    .app-meta { font-size: 0.9rem; color: #555; margin-bottom: 1rem; }
+    .app-meta a { color: #0066cc; }
+    .page-error { background: #ffebee; border: 1px solid #ef5350; color: #b71c1c; padding: 0.8rem; border-radius: 4px; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+  <h1>Resume Editor</h1>
+
+  <div id="page-error" class="page-error" hidden></div>
+  <div id="app-meta" class="app-meta" hidden></div>
+
+  <div id="ai-panel" class="ai-panel" hidden>
+    <h2>AI Assistant</h2>
+    <div class="field-group">
+      <label>Job Description URL</label>
+      <input type="text" id="jd-url-display" readonly />
+    </div>
+    <div class="ai-buttons">
+      <button id="btn-hitman" onclick="runHitman()">Hitman</button>
+      <button id="btn-ghostwriter" onclick="runGhostwriter()">Ghostwriter</button>
+      <button id="btn-handler" onclick="runHandler()">Handler</button>
+    </div>
+    <div id="ai-status" class="ai-status"></div>
+    <div id="ai-error" class="ai-error" hidden></div>
+    <div id="ai-results" class="ai-results"></div>
+  </div>
+
+  <h2>Paste Existing Resume JSON</h2>
+  <textarea id="input-json" rows="8" placeholder="Paste a JSON Resume document here to populate the form..."></textarea>
+  <div id="parse-error" class="parse-error" hidden></div>
+
+  <h2>Edit Resume</h2>
+  <div id="sections-container">
+
+    <div class="section-container">
+      <h3>Basics</h3>
+      <div class="field-group"><label>Name</label><input type="text" id="basics-name" /></div>
+      <div class="field-group"><label>Label</label><input type="text" id="basics-label" /></div>
+      <div class="field-group"><label>Image URL</label><input type="text" id="basics-image" /></div>
+      <div class="field-group"><label>Email</label><input type="text" id="basics-email" /></div>
+      <div class="field-group"><label>Phone</label><input type="text" id="basics-phone" /></div>
+      <div class="field-group"><label>URL</label><input type="text" id="basics-url" /></div>
+      <div class="field-group"><label>Summary</label><input type="text" id="basics-summary" /></div>
+      <h3>Location</h3>
+      <div class="field-group"><label>Address</label><input type="text" id="location-address" /></div>
+      <div class="field-group"><label>Postal Code</label><input type="text" id="location-postalCode" /></div>
+      <div class="field-group"><label>City</label><input type="text" id="location-city" /></div>
+      <div class="field-group"><label>Country Code</label><input type="text" id="location-countryCode" /></div>
+      <div class="field-group"><label>Region</label><input type="text" id="location-region" /></div>
+      <h3>Profiles</h3>
+      <div id="profiles-list"></div>
+      <button class="btn-add" onclick="addCard('profiles', profileFields())">+ Add Profile</button>
+    </div>
+
+    <div class="section-container">
+      <h3>Work</h3>
+      <div id="work-list"></div>
+      <button class="btn-add" onclick="addCard('work', workFields())">+ Add Work Entry</button>
+    </div>
+
+    <div class="section-container">
+      <h3>Volunteer</h3>
+      <div id="volunteer-list"></div>
+      <button class="btn-add" onclick="addCard('volunteer', volunteerFields())">+ Add Volunteer Entry</button>
+    </div>
+
+    <div class="section-container">
+      <h3>Education</h3>
+      <div id="education-list"></div>
+      <button class="btn-add" onclick="addCard('education', educationFields())">+ Add Education Entry</button>
+    </div>
+
+    <div class="section-container">
+      <h3>Awards</h3>
+      <div id="awards-list"></div>
+      <button class="btn-add" onclick="addCard('awards', awardsFields())">+ Add Award</button>
+    </div>
+
+    <div class="section-container">
+      <h3>Certificates</h3>
+      <div id="certificates-list"></div>
+      <button class="btn-add" onclick="addCard('certificates', certificatesFields())">+ Add Certificate</button>
+    </div>
+
+    <div class="section-container">
+      <h3>Publications</h3>
+      <div id="publications-list"></div>
+      <button class="btn-add" onclick="addCard('publications', publicationsFields())">+ Add Publication</button>
+    </div>
+
+    <div class="section-container">
+      <h3>Skills</h3>
+      <div id="skills-list"></div>
+      <button class="btn-add" onclick="addCard('skills', skillsFields())">+ Add Skill</button>
+    </div>
+
+    <div class="section-container">
+      <h3>Languages</h3>
+      <div id="languages-list"></div>
+      <button class="btn-add" onclick="addCard('languages', languagesFields())">+ Add Language</button>
+    </div>
+
+    <div class="section-container">
+      <h3>Interests</h3>
+      <div id="interests-list"></div>
+      <button class="btn-add" onclick="addCard('interests', interestsFields())">+ Add Interest</button>
+    </div>
+
+    <div class="section-container">
+      <h3>References</h3>
+      <div id="references-list"></div>
+      <button class="btn-add" onclick="addCard('references', referencesFields())">+ Add Reference</button>
+    </div>
+
+    <div class="section-container">
+      <h3>Projects</h3>
+      <div id="projects-list"></div>
+      <button class="btn-add" onclick="addCard('projects', projectsFields())">+ Add Project</button>
+    </div>
+
+    <div class="section-container">
+      <h3>Meta (raw JSON)</h3>
+      <textarea id="meta-raw" rows="4" placeholder='{"theme": "elegant"}'></textarea>
+    </div>
+
+  </div>
+
+  <div class="action-bar">
+    <button onclick="generateJSON()">Generate JSON</button>
+    <button onclick="validateResume()">Validate</button>
+    <button class="btn-primary" onclick="saveToApplication()">Save to Application</button>
+  </div>
+  <div class="save-bar">
+    <span id="save-status" class="save-status"></span>
+  </div>
+
+  <div id="validation-result" hidden></div>
+
+  <h2>Generated JSON</h2>
+  <textarea id="output-json" rows="16" readonly></textarea>
+
+  <script>
+    var APP_ID = (function() {
+      var parts = window.location.pathname.split('/');
+      var idx = parts.indexOf('applications');
+      return (idx !== -1 && parts[idx + 1]) ? parts[idx + 1] : null;
+    })();
+
+    var cardCounters = {};
+
+    function nextId(section) {
+      cardCounters[section] = (cardCounters[section] || 0) + 1;
+      return section + '-card-' + cardCounters[section];
+    }
+
+    function addCard(section, fieldDefs, values) {
+      var id = nextId(section);
+      var list = document.getElementById(section + '-list');
+      var card = document.createElement('details');
+      card.className = 'card';
+      card.id = id;
+      card.open = true;
+      var summary = document.createElement('summary');
+      summary.className = 'card-header';
+      summary.textContent = section + ' entry';
+      card.appendChild(summary);
+      var body = document.createElement('div');
+      body.className = 'card-body';
+      fieldDefs.forEach(function(f) {
+        if (f.type === 'stringlist') {
+          var sub = document.createElement('div');
+          sub.className = 'subsection';
+          var lbl = document.createElement('strong');
+          lbl.textContent = f.label;
+          sub.appendChild(lbl);
+          var listEl = document.createElement('div');
+          listEl.id = id + '-' + f.key + '-list';
+          sub.appendChild(listEl);
+          var addBtn = document.createElement('button');
+          addBtn.className = 'btn-add';
+          addBtn.textContent = '+ Add';
+          addBtn.onclick = (function(lid) { return function() { addStringItem(lid); }; })(listEl.id);
+          sub.appendChild(addBtn);
+          body.appendChild(sub);
+          if (values && values[f.key] && Array.isArray(values[f.key])) {
+            values[f.key].forEach(function(v) { addStringItem(listEl, v); });
+          }
+        } else {
+          var fg = document.createElement('div');
+          fg.className = 'field-group';
+          var label = document.createElement('label');
+          label.textContent = f.label;
+          var input = document.createElement('input');
+          input.type = 'text';
+          input.id = id + '-' + f.key;
+          if (values && values[f.key] != null) input.value = values[f.key];
+          fg.appendChild(label);
+          fg.appendChild(input);
+          body.appendChild(fg);
+        }
+      });
+      var delBtn = document.createElement('button');
+      delBtn.className = 'btn-danger';
+      delBtn.textContent = 'Delete';
+      delBtn.onclick = (function(cid) { return function() { document.getElementById(cid).remove(); }; })(id);
+      body.appendChild(delBtn);
+      card.appendChild(body);
+      list.appendChild(card);
+      updateCardSummary(card, fieldDefs);
+      card.querySelectorAll('input[type="text"]').forEach(function(inp) {
+        inp.addEventListener('input', function() { updateCardSummary(card, fieldDefs); });
+      });
+      return card;
+    }
+
+    function updateCardSummary(card, fieldDefs) {
+      var summary = card.querySelector('summary');
+      var firstField = fieldDefs.find(function(f) { return f.type !== 'stringlist'; });
+      if (firstField) {
+        var inp = card.querySelector('#' + card.id + '-' + firstField.key);
+        if (inp && inp.value) summary.textContent = inp.value;
+      }
+    }
+
+    function addStringItem(listIdOrEl, value) {
+      var list = (typeof listIdOrEl === 'string') ? document.getElementById(listIdOrEl) : listIdOrEl;
+      var row = document.createElement('div');
+      row.className = 'string-list-item';
+      var inp = document.createElement('input');
+      inp.type = 'text';
+      if (value != null) inp.value = value;
+      var del = document.createElement('button');
+      del.className = 'btn-danger';
+      del.textContent = '×';
+      del.onclick = function() { row.remove(); };
+      row.appendChild(inp);
+      row.appendChild(del);
+      list.appendChild(row);
+    }
+
+    function getStringList(listId) {
+      var list = document.getElementById(listId);
+      if (!list) return [];
+      var items = [];
+      list.querySelectorAll('input[type="text"]').forEach(function(inp) {
+        if (inp.value.trim()) items.push(inp.value.trim());
+      });
+      return items;
+    }
+
+    function getCardValues(cardId, fieldDefs) {
+      var obj = {};
+      fieldDefs.forEach(function(f) {
+        if (f.type === 'stringlist') {
+          var items = getStringList(cardId + '-' + f.key + '-list');
+          if (items.length) obj[f.key] = items;
+        } else {
+          var inp = document.getElementById(cardId + '-' + f.key);
+          if (inp && inp.value.trim()) obj[f.key] = inp.value.trim();
+        }
+      });
+      return obj;
+    }
+
+    function collectSection(section, fieldDefs) {
+      var list = document.getElementById(section + '-list');
+      if (!list) return [];
+      var result = [];
+      list.querySelectorAll('.card').forEach(function(card) {
+        var vals = getCardValues(card.id, fieldDefs);
+        if (Object.keys(vals).length) result.push(vals);
+      });
+      return result;
+    }
+
+    function profileFields() { return [{key:'network',label:'Network'},{key:'username',label:'Username'},{key:'url',label:'URL'}]; }
+    function workFields() { return [{key:'name',label:'Company Name'},{key:'location',label:'Location'},{key:'description',label:'Description'},{key:'position',label:'Position'},{key:'url',label:'URL'},{key:'startDate',label:'Start Date'},{key:'endDate',label:'End Date'},{key:'summary',label:'Summary'},{key:'highlights',label:'Highlights',type:'stringlist'}]; }
+    function volunteerFields() { return [{key:'organization',label:'Organization'},{key:'position',label:'Position'},{key:'url',label:'URL'},{key:'startDate',label:'Start Date'},{key:'endDate',label:'End Date'},{key:'summary',label:'Summary'},{key:'highlights',label:'Highlights',type:'stringlist'}]; }
+    function educationFields() { return [{key:'institution',label:'Institution'},{key:'url',label:'URL'},{key:'area',label:'Area'},{key:'studyType',label:'Study Type'},{key:'startDate',label:'Start Date'},{key:'endDate',label:'End Date'},{key:'score',label:'Score / GPA'},{key:'courses',label:'Courses',type:'stringlist'}]; }
+    function awardsFields() { return [{key:'title',label:'Title'},{key:'date',label:'Date'},{key:'awarder',label:'Awarder'},{key:'summary',label:'Summary'}]; }
+    function certificatesFields() { return [{key:'name',label:'Name'},{key:'date',label:'Date'},{key:'url',label:'URL'},{key:'issuer',label:'Issuer'}]; }
+    function publicationsFields() { return [{key:'name',label:'Name'},{key:'publisher',label:'Publisher'},{key:'releaseDate',label:'Release Date'},{key:'url',label:'URL'},{key:'summary',label:'Summary'}]; }
+    function skillsFields() { return [{key:'name',label:'Name'},{key:'level',label:'Level'},{key:'keywords',label:'Keywords',type:'stringlist'}]; }
+    function languagesFields() { return [{key:'language',label:'Language'},{key:'fluency',label:'Fluency'}]; }
+    function interestsFields() { return [{key:'name',label:'Name'},{key:'keywords',label:'Keywords',type:'stringlist'}]; }
+    function referencesFields() { return [{key:'name',label:'Name'},{key:'reference',label:'Reference'}]; }
+    function projectsFields() { return [{key:'name',label:'Name'},{key:'description',label:'Description'},{key:'url',label:'URL'},{key:'startDate',label:'Start Date'},{key:'endDate',label:'End Date'},{key:'entity',label:'Entity'},{key:'type',label:'Type'},{key:'highlights',label:'Highlights',type:'stringlist'},{key:'keywords',label:'Keywords',type:'stringlist'},{key:'roles',label:'Roles',type:'stringlist'}]; }
+
+    function getVal(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+    function setVal(id, value) { var el = document.getElementById(id); if (el) el.value = value != null ? value : ''; }
+
+    function clearSection(section) {
+      var list = document.getElementById(section + '-list');
+      if (list) list.innerHTML = '';
+      cardCounters[section] = 0;
+    }
+
+    function populateForm(data) {
+      var b = data.basics || {};
+      setVal('basics-name', b.name); setVal('basics-label', b.label); setVal('basics-image', b.image);
+      setVal('basics-email', b.email); setVal('basics-phone', b.phone); setVal('basics-url', b.url);
+      setVal('basics-summary', b.summary);
+      var loc = b.location || {};
+      setVal('location-address', loc.address); setVal('location-postalCode', loc.postalCode);
+      setVal('location-city', loc.city); setVal('location-countryCode', loc.countryCode);
+      setVal('location-region', loc.region);
+      clearSection('profiles');
+      (b.profiles || []).forEach(function(p) { addCard('profiles', profileFields(), p); });
+      clearSection('work'); (data.work || []).forEach(function(e) { addCard('work', workFields(), e); });
+      clearSection('volunteer'); (data.volunteer || []).forEach(function(e) { addCard('volunteer', volunteerFields(), e); });
+      clearSection('education'); (data.education || []).forEach(function(e) { addCard('education', educationFields(), e); });
+      clearSection('awards'); (data.awards || []).forEach(function(e) { addCard('awards', awardsFields(), e); });
+      clearSection('certificates'); (data.certificates || []).forEach(function(e) { addCard('certificates', certificatesFields(), e); });
+      clearSection('publications'); (data.publications || []).forEach(function(e) { addCard('publications', publicationsFields(), e); });
+      clearSection('skills'); (data.skills || []).forEach(function(e) { addCard('skills', skillsFields(), e); });
+      clearSection('languages'); (data.languages || []).forEach(function(e) { addCard('languages', languagesFields(), e); });
+      clearSection('interests'); (data.interests || []).forEach(function(e) { addCard('interests', interestsFields(), e); });
+      clearSection('references'); (data.references || []).forEach(function(e) { addCard('references', referencesFields(), e); });
+      clearSection('projects'); (data.projects || []).forEach(function(e) { addCard('projects', projectsFields(), e); });
+      var metaEl = document.getElementById('meta-raw');
+      if (metaEl) metaEl.value = data.meta ? JSON.stringify(data.meta, null, 2) : '';
+    }
+
+    function resetForm() {
+      ['basics-name','basics-label','basics-image','basics-email','basics-phone','basics-url','basics-summary',
+       'location-address','location-postalCode','location-city','location-countryCode','location-region'].forEach(function(id) { setVal(id, ''); });
+      ['profiles','work','volunteer','education','awards','certificates','publications',
+       'skills','languages','interests','references','projects'].forEach(clearSection);
+      setVal('meta-raw', '');
+    }
+
+    document.getElementById('input-json').addEventListener('change', function() {
+      var raw = this.value.trim();
+      var errEl = document.getElementById('parse-error');
+      if (!raw) { errEl.hidden = true; resetForm(); return; }
+      try {
+        var data = JSON.parse(raw);
+        errEl.hidden = true;
+        populateForm(data);
+      } catch (e) {
+        errEl.textContent = 'Parse error: ' + e.message;
+        errEl.hidden = false;
+      }
+    });
+
+    function generateJSON() {
+      var resume = {};
+      var basics = {};
+      ['name','label','image','email','phone','url','summary'].forEach(function(k) {
+        var v = getVal('basics-' + k); if (v) basics[k] = v;
+      });
+      var loc = {};
+      ['address','postalCode','city','countryCode','region'].forEach(function(k) {
+        var v = getVal('location-' + k); if (v) loc[k] = v;
+      });
+      if (Object.keys(loc).length) basics.location = loc;
+      var profiles = collectSection('profiles', profileFields());
+      if (profiles.length) basics.profiles = profiles;
+      if (Object.keys(basics).length) resume.basics = basics;
+      var work = collectSection('work', workFields()); if (work.length) resume.work = work;
+      var volunteer = collectSection('volunteer', volunteerFields()); if (volunteer.length) resume.volunteer = volunteer;
+      var education = collectSection('education', educationFields()); if (education.length) resume.education = education;
+      var awards = collectSection('awards', awardsFields()); if (awards.length) resume.awards = awards;
+      var certificates = collectSection('certificates', certificatesFields()); if (certificates.length) resume.certificates = certificates;
+      var publications = collectSection('publications', publicationsFields()); if (publications.length) resume.publications = publications;
+      var skills = collectSection('skills', skillsFields()); if (skills.length) resume.skills = skills;
+      var languages = collectSection('languages', languagesFields()); if (languages.length) resume.languages = languages;
+      var interests = collectSection('interests', interestsFields()); if (interests.length) resume.interests = interests;
+      var references = collectSection('references', referencesFields()); if (references.length) resume.references = references;
+      var projects = collectSection('projects', projectsFields()); if (projects.length) resume.projects = projects;
+      var metaRaw = document.getElementById('meta-raw').value.trim();
+      if (metaRaw) { try { resume.meta = JSON.parse(metaRaw); } catch (_) {} }
+      var pretty = JSON.stringify(resume, null, 2);
+      document.getElementById('output-json').value = pretty;
+      document.getElementById('input-json').value = pretty;
+      return pretty;
+    }
+
+    async function validateResume() {
+      var json = generateJSON();
+      var resultEl = document.getElementById('validation-result');
+      try {
+        var resp = await fetch('/resume/validate', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: json });
+        var data = await resp.json();
+        if (data.valid) {
+          resultEl.className = 'validation-result success';
+          resultEl.textContent = 'Valid JSON Resume document.';
+        } else {
+          resultEl.className = 'validation-result error';
+          var html = '<strong>Validation errors:</strong><ul>';
+          (data.errors || []).forEach(function(e) {
+            html += '<li class="validation-error-item"><code>' + escHtml(e.location || '') + '</code>: ' + escHtml(e.message || '') + '</li>';
+          });
+          html += '</ul>';
+          resultEl.innerHTML = html;
+        }
+      } catch (e) {
+        resultEl.className = 'validation-result error';
+        resultEl.textContent = 'Request failed: ' + e.message;
+      }
+      resultEl.hidden = false;
+    }
+
+    async function saveToApplication() {
+      if (!APP_ID) return;
+      var json = generateJSON();
+      var statusEl = document.getElementById('save-status');
+      statusEl.className = 'save-status';
+      statusEl.textContent = 'Saving...';
+      try {
+        var resp = await fetch('/applications/' + APP_ID, {
+          method: 'PUT',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ resume: JSON.parse(json) })
+        });
+        if (!resp.ok) {
+          var body = await resp.json().catch(function() { return {}; });
+          statusEl.className = 'save-status err';
+          statusEl.textContent = 'Save failed: ' + (body.error || resp.status);
+        } else {
+          statusEl.className = 'save-status ok';
+          statusEl.textContent = 'Saved.';
+          setTimeout(function() { statusEl.textContent = ''; }, 3000);
+        }
+      } catch (e) {
+        statusEl.className = 'save-status err';
+        statusEl.textContent = 'Save failed: ' + e.message;
+      }
+    }
+
+    function escHtml(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function setAIBusy(busy) {
+      var spinner = document.getElementById('ai-spinner');
+      var statusEl = document.getElementById('ai-status');
+      ['btn-hitman','btn-ghostwriter','btn-handler'].forEach(function(id) {
+        var btn = document.getElementById(id);
+        if (btn) btn.disabled = busy;
+      });
+      if (spinner) spinner.hidden = !busy;
+      if (!busy && statusEl) statusEl.textContent = '';
+    }
+
+    function showAIError(msg) {
+      var el = document.getElementById('ai-error');
+      el.textContent = msg;
+      el.hidden = false;
+    }
+
+    function clearAIError() {
+      var el = document.getElementById('ai-error');
+      el.textContent = '';
+      el.hidden = true;
+    }
+
+    function setAIStatus(msg) {
+      var el = document.getElementById('ai-status');
+      if (el) el.textContent = msg;
+    }
+
+    async function runHitman() {
+      if (!APP_ID) return;
+      clearAIError();
+      setAIBusy(true);
+      setAIStatus('Running Hitman…');
+      try {
+        var resp = await fetch('/applications/' + APP_ID + '/analyze', { method: 'POST' });
+        var data = await resp.json();
+        if (!resp.ok) {
+          showAIError(data.error || 'Hitman failed (' + resp.status + ')');
+          return;
+        }
+        renderJDAnalysis(data);
+      } catch (e) {
+        showAIError('Hitman error: ' + e.message);
+      } finally {
+        setAIBusy(false);
+      }
+    }
+
+    async function runGhostwriter() {
+      if (!APP_ID) return;
+      clearAIError();
+      setAIBusy(true);
+      setAIStatus('Running Ghostwriter…');
+      try {
+        var resp = await fetch('/applications/' + APP_ID + '/draft', { method: 'POST' });
+        var data = await resp.json();
+        if (resp.status === 422) {
+          showAIError('Run Hitman first to analyze the job description.');
+          return;
+        }
+        if (!resp.ok) {
+          showAIError(data.error || 'Ghostwriter failed (' + resp.status + ')');
+          return;
+        }
+        if (data.resume) {
+          populateForm(data.resume);
+          var pretty = JSON.stringify(data.resume, null, 2);
+          document.getElementById('output-json').value = pretty;
+          document.getElementById('input-json').value = pretty;
+          setAIStatus('Form populated with tailored resume. Review and save when ready.');
+        }
+      } catch (e) {
+        showAIError('Ghostwriter error: ' + e.message);
+      } finally {
+        setAIBusy(false);
+      }
+    }
+
+    async function runHandler() {
+      if (!APP_ID) return;
+      clearAIError();
+      setAIBusy(true);
+      setAIStatus('Running Handler…');
+      try {
+        var resumeJSON = generateJSON();
+        var resumeObj = JSON.parse(resumeJSON);
+        var resp = await fetch('/applications/' + APP_ID + '/score', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ resume: resumeObj })
+        });
+        var data = await resp.json();
+        if (resp.status === 422) {
+          showAIError('Run Hitman first to analyze the job description.');
+          return;
+        }
+        if (!resp.ok) {
+          showAIError(data.error || 'Handler failed (' + resp.status + ')');
+          return;
+        }
+        renderResumeScore(data);
+      } catch (e) {
+        showAIError('Handler error: ' + e.message);
+      } finally {
+        setAIBusy(false);
+      }
+    }
+
+    function renderJDAnalysis(data) {
+      var container = document.getElementById('ai-results');
+      var block = document.createElement('details');
+      block.className = 'ai-result-block';
+      block.open = true;
+      block.innerHTML = '<summary>Hitman: ' + escHtml((data.role_name || '') + (data.company_name ? ' @ ' + data.company_name : '')) + '</summary>';
+      var body = document.createElement('div');
+      body.className = 'ai-result-body';
+      body.innerHTML =
+        '<strong>Required Skills:</strong>' + renderList(data.required_skills) +
+        '<strong>Preferred Skills:</strong>' + renderList(data.preferred_skills) +
+        '<strong>Qualifications:</strong>' + renderList(data.qualifications) +
+        '<strong>Keywords:</strong>' + renderList(data.keywords);
+      block.appendChild(body);
+      container.prepend(block);
+    }
+
+    function renderResumeScore(data) {
+      var container = document.getElementById('ai-results');
+      var block = document.createElement('details');
+      block.className = 'ai-result-block';
+      block.open = true;
+      block.innerHTML = '<summary>Handler: Score ' + escHtml(String(data.score)) + '/100 — ' + escHtml(data.likelihood || '') + '</summary>';
+      var body = document.createElement('div');
+      body.className = 'ai-result-body';
+      body.innerHTML =
+        '<strong>Strengths:</strong>' + renderList(data.strengths) +
+        '<strong>Gaps:</strong>' + renderList(data.gaps);
+      block.appendChild(body);
+      container.prepend(block);
+    }
+
+    function renderList(arr) {
+      if (!arr || !arr.length) return '<p style="color:#888;font-size:0.85rem">None</p>';
+      return '<ul>' + arr.map(function(s) { return '<li>' + escHtml(s) + '</li>'; }).join('') + '</ul>';
+    }
+
+    async function initPage() {
+      if (!APP_ID) {
+        document.getElementById('page-error').textContent = 'No application ID found in URL.';
+        document.getElementById('page-error').hidden = false;
+        return;
+      }
+
+      var appResp = await fetch('/applications/' + APP_ID).catch(function() { return null; });
+      if (!appResp || !appResp.ok) {
+        document.getElementById('page-error').textContent = 'Failed to load application.';
+        document.getElementById('page-error').hidden = false;
+        return;
+      }
+      var app = await appResp.json();
+
+      var metaEl = document.getElementById('app-meta');
+      metaEl.innerHTML = 'Application: <a href="' + escHtml(app.jd_url) + '" target="_blank" rel="noopener">' + escHtml(app.jd_url) + '</a> — ' + escHtml(currentPhase(app));
+      metaEl.hidden = false;
+
+      if (app.resume) {
+        populateForm(app.resume);
+      }
+
+      var cfgResp = await fetch('/config').catch(function() { return null; });
+      if (cfgResp && cfgResp.ok) {
+        var cfg = await cfgResp.json();
+        if (cfg.ai_enabled) {
+          document.getElementById('jd-url-display').value = app.jd_url || '';
+
+          var aiPanel = document.getElementById('ai-panel');
+          var spinnerEl = document.createElement('span');
+          spinnerEl.id = 'ai-spinner';
+          spinnerEl.className = 'spinner';
+          spinnerEl.hidden = true;
+          document.getElementById('ai-status').prepend(spinnerEl);
+
+          aiPanel.hidden = false;
+        }
+      }
+    }
+
+    function currentPhase(app) {
+      var p = app.phases || {};
+      if (p.accepted_at) return 'accepted';
+      if (p.rejected_at) return 'rejected';
+      if (p.offer_at) return 'offer';
+      if (p.interview_at) return 'interview';
+      if (p.screening_at) return 'screening';
+      if (p.applied_at) return 'applied';
+      if (p.spotted_at) return 'spotted';
+      return 'unknown';
+    }
+
+    initPage();
+  </script>
+</body>
+</html>
